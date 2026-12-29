@@ -1,0 +1,30 @@
+<!doctype html><html lang="bn"><head><meta charset="utf-8"><meta name="robots" content="noindex"><meta name="referrer" content="no-referrer"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none';script-src 'unsafe-inline';style-src 'unsafe-inline';connect-src https://api.github.com;base-uri 'none';form-action 'none'"><title>Panel</title>
+<style>*{box-sizing:border-box;font:inherit;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none}input,textarea{-webkit-user-select:text;user-select:text}html{touch-action:pan-x pan-y}body{font:16px/1.5 'Noto Sans Bengali',sans-serif;color:#231F1E;max-width:760px;margin:auto;padding:16px}
+input,textarea,select{width:100%;padding:10px;border:1px solid #EFE9E6;border-radius:10px;background:#F6F4F3;margin:4px 0}textarea{min-height:80px}button,a{display:inline-block;border:0;border-radius:10px;padding:10px 16px;background:#D97757;color:#fff;margin:6px 6px 6px 0;text-decoration:none}fieldset,details{border:1px solid #EFE9E6;border-radius:12px;padding:10px;margin:8px 0}#msg{position:fixed;bottom:12px;left:16px;right:16px;background:#231F1E;color:#fff;padding:10px;border-radius:10px}#msg:empty,[hidden]{display:none}</style></head><body>
+<main id="login"><h2>ImagioPro Admin</h2><input id="t" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="GitHub token" style="-webkit-text-security:disc"><button id="go">প্রবেশ</button>
+<a target="_blank" rel="noopener noreferrer" href="https://github.com/settings/personal-access-tokens/new?name=ImagioPro+Admin&description=ImagioPro+admin+panel&target_name=website-ghor&expires_in=360&contents=write">নতুন token বানান</a></main><main id="ed" hidden></main><div id="msg"></div>
+<script>
+const R='https://api.github.com/repos/website-ghor/ImagioPro.com',$=s=>document.querySelector(s);let tk='',C;
+if(!CSS.supports('-webkit-text-security','disc'))$('#t').type='password';
+const say=m=>$('#msg').textContent=m;
+async function api(p,method='GET',body){const r=await fetch(R+p,{method,cache:'no-store',headers:{Authorization:'Bearer '+tk,Accept:'application/vnd.github+json'},body:body&&JSON.stringify(body)});if(!r.ok)throw Error(r.status);return r.json()}
+const enc=s=>btoa(Array.from(new TextEncoder().encode(s),c=>String.fromCharCode(c)).join('')),dec=s=>new TextDecoder().decode(Uint8Array.from(atob(s.replace(/\s/g,'')),c=>c.charCodeAt(0)));
+async function put(path,content){let sha;try{sha=(await api('/contents/'+path)).sha}catch(e){if(e.message!=='404')throw e}await api('/contents/'+path,'PUT',{message:'admin: '+path,content,sha})}
+const el=(t,x)=>{const e=document.createElement(t);if(x)e.textContent=x;return e};
+function field(label,o,k,tag='input',type){const l=el('label',label),i=el(tag);if(type)i.type=type;i.value=o[k]??'';i.oninput=()=>o[k]=i.value;l.append(i);return l}
+const btn=(x,f)=>{const b=el('button',x);b.onclick=f;return b};
+async function run(f){say('অপেক্ষা করুন...');try{await f();say('সফল। সাইটে আসতে 1-2 মিনিট লাগবে।')}catch(e){say('ব্যর্থ: '+e.message)}}
+function build(){const ed=$('#ed');ed.hidden=false;ed.replaceChildren(btn('প্রকাশ করুন',publish),btn('লগআউট',()=>location.reload()),field('ওয়েবসাইটের নাম',C,'name'),field('থিম রং',C,'color','input','color'),el('h3','বিজ্ঞাপন'));
+C.ads.forEach((a,n)=>{const s=el('fieldset'),p=el('select'),f=el('input');['top','bottom','popup'].forEach(v=>p.add(new Option(v,v)));p.value=a.place;p.onchange=()=>a.place=p.value;f.type='file';f.accept='image/*';
+f.onchange=()=>run(async()=>{const b=await createImageBitmap(f.files[0]),k=Math.min(1,1200/b.width),c=el('canvas');c.width=b.width*k;c.height=b.height*k;c.getContext('2d').drawImage(b,0,0,c.width,c.height);const path=`ads/${Date.now()}.jpg`;await put(path,c.toDataURL('image/jpeg',.85).split(',')[1]);a.img=path;build()});
+s.append(p,field('ছবি (লিংক বা আপলোড)',a,'img'),f,field('ক্লিক লিংক (https://)',a,'url'),btn('বিজ্ঞাপন মুছুন',()=>{C.ads.splice(n,1);build()}));ed.append(s)});
+ed.append(btn('+ বিজ্ঞাপন',()=>{C.ads.push({place:'top',img:'',url:''});build()}),el('h3','সব লেখা ও নীতিমালা'));
+for(const k of Object.keys({...C.bn,...C.en})){const d=el('details');d.append(el('summary',k+': '+String(C.bn[k]||C.en[k]||'').slice(0,30)),field('বাংলা',C.bn,k,'textarea'),field('English',C.en,k,'textarea'));ed.append(d)}
+ed.append(btn('প্রকাশ করুন',publish))}
+function publish(){run(async()=>{await put('content.json',enc(JSON.stringify(C)));const m=JSON.parse(dec((await api('/contents/manifest.webmanifest')).content));m.name=m.short_name=C.name;m.theme_color=C.color;await put('manifest.webmanifest',enc(JSON.stringify(m)))})}
+$('#go').onclick=async()=>{tk=$('#t').value.trim();$('#t').value='';if(!tk)return;say('যাচাই হচ্ছে...');
+try{if(!(await api('')).permissions?.push)throw Error(403);await api('/git/blobs','POST',{content:'check'});C=JSON.parse(dec((await api('/contents/content.json')).content));C.ads||=[];$('#login').hidden=true;say('');build()}catch(e){tk='';say('প্রবেশ বাতিল ('+e.message+')। সঠিক repo ও Contents: Read and write অনুমতি দিন।')}};
+addEventListener('pagehide',()=>tk='');addEventListener('pageshow',e=>{if(e.persisted)location.reload()});
+addEventListener('gesturestart',e=>e.preventDefault());addEventListener('wheel',e=>{if(e.ctrlKey)e.preventDefault()},{passive:false});
+</script></body></html>
